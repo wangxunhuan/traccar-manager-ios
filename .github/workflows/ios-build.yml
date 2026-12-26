@@ -1,0 +1,36 @@
+
+name: Build Traccar Manager IPA
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-14
+
+    steps:
+      - name: Download source
+        uses: actions/checkout@v4
+
+      - name: Show project information
+        run: |
+          find . -name "*.xcodeproj" -o -name "*.xcworkspace"
+          find . -name "Package.swift" -o -name "Podfile"
+
+      - name: Build iOS app
+        run: |
+          set -o pipefail
+          PROJECT=$(find . -maxdepth 4 -name "*.xcodeproj" | head -1)
+          if [ -z "$PROJECT" ]; then
+            echo "No Xcode project found"
+            exit 1
+          fi
+          xcodebuild -list -project "$PROJECT"
+
+      - name: Upload diagnostic logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Traccar-build-diagnostics
+          path: .
+          retention-days: 2
