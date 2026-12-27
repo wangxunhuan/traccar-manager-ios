@@ -12,25 +12,53 @@ jobs:
       - name: Download source
         uses: actions/checkout@v4
 
-      - name: Show project information
+      - name: Select Xcode
         run: |
-          find . -name "*.xcodeproj" -o -name "*.xcworkspace"
-          find . -name "Package.swift" -o -name "Podfile"
+          xcodebuild -version
 
-      - name: Build iOS app
+      - name: Resolve Firebase dependencies
+        run: |
+          xcodebuild \
+            -resolvePackageDependencies \
+            -project TraccarManager.xcodeproj \
+            -scheme TraccarManager
+
+      - name: Build iOS Release
         run: |
           set -o pipefail
-          PROJECT=$(find . -maxdepth 4 -name "*.xcodeproj" | head -1)
-          if [ -z "$PROJECT" ]; then
-            echo "No Xcode project found"
+          xcodebuild \
+            -project TraccarManager.xcodeproj \
+            -scheme TraccarManager \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            build 2>&1 | tee build.log
+
+      - name: Package IPA
+        run: |
+          set -e
+          mkdir -p Payload
+
+          APP_PATH="build/Build/Products/Release-iphoneos/TraccarManager.app"
+
+          if [ ! -d "$APP_PATH" ]; then
+            echo "TraccarManager.app not found"
             exit 1
           fi
-          xcodebuild -list -project "$PROJECT"
 
-      - name: Upload diagnostic logs
-        if: always()
+          cp -R "$APP_PATH" Payload/
+          /usr/bin/zip -qry TraccarManager-iOS14.ipa Payload
+
+          ls -lh TraccarManager-iOS14.ipa
+
+      - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
-          name: Traccar-build-diagnostics
-          path: .
-          retention-days: 2
+          name: Traccar-Manager-iOS14-IPA
+          path: |
+            TraccarManager-iOS14.ipa
+            build.log
+          if-no-files-found: warn
+          retention-days: 7
